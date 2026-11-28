@@ -5,6 +5,7 @@ mod uuidgen;
 
 use std::{
     ffi::OsString,
+    fmt,
     io::Write,
     iter,
     path::{Path, PathBuf},
@@ -113,17 +114,20 @@ fn generate_error_styled_string(msg: &str) -> StyledStr {
     error_styled
 }
 
+#[derive(Debug)]
 pub struct CliInvocation {
     pub personality: Option<CliPersonality>,
     pub result: Result<UuidRequest, CliError>,
     pub output_targets: OutputTargets,
 }
 
+#[derive(Debug)]
 pub struct OutputTargets {
     pub out: Option<PathBuf>,
     pub err: Option<PathBuf>,
 }
 
+#[derive(Debug)]
 pub enum StreamKind {
     Out,
     Err,
@@ -132,6 +136,15 @@ pub enum StreamKind {
 pub struct Streams<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
+}
+
+impl fmt::Debug for Streams<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Streams")
+            .field("out", &"&mut dyn Write")
+            .field("err", &"&mut dyn Write")
+            .finish()
+    }
 }
 
 #[derive(Debug, Eq, PartialEq)]

@@ -4,7 +4,7 @@ use clap::Parser;
 
 use super::{CliError, CliInvocation, CliPersonality, DEFAULT_OUTPUTS, UuidRequest};
 
-pub fn build_invocation(args_iter: impl Iterator<Item = OsString>) -> CliInvocation {
+pub(super) fn build_invocation(args_iter: impl Iterator<Item = OsString>) -> CliInvocation {
     let parse_result = Args::try_parse_from(args_iter);
     if let Ok(_args) = parse_result {
         CliInvocation {

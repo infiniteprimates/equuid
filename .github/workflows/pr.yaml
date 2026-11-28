@@ -1,0 +1,204 @@
+# Pull-request validation for equuid.
+#
+# The job of this file is to answer one question on every pull request: does it
+# still compile, lint clean, and pass its tests - including on the platforms it
+# claims to support and at the compiler version it claims as its floor.
+#
+# Layers, cheapest first, the same shape as the nilchela PR workflows:
+#
+#   0. Debtmap         a complexity/debt regression check, against the thresholds
+#                     in .debtmap.toml. Cheap (1s of analysis, measured) because
+#                     it uses the published binary rather than a cargo build.
+#   1. PR              CONTRIBUTING.md's three steps, in its order, with the flags
+#                     tightened so the run covers every target and honours the
+#                     lockfile: `cargo fmt --all --check`,
+#                     `cargo clippy --workspace --all-targets -D warnings`,
+#                     `cargo test --workspace` - plus `cargo deny check` against
+#                     the repo's deny.toml.
+#   2. Portability     the same suite on macOS and Windows. macOS because it is a
+#                     different unix; Windows because equuid dispatches on
+#                     `argv[0]` and has to build there. Linux is not a matrix leg:
+#                     the `pr` job already runs the full gate on ubuntu-26.04, so a
+#                     third leg would re-run the same command on the same OS.
+#   3. MSRV            the 1.89 floor from Cargo.toml, tested rather than claimed.
+#
+# Policy files and where they act: `.debtmap.toml` in the Debtmap step,
+# `deny.toml` via `cargo deny check`, and `clippy.toml`, which clippy reads from
+# the workspace root by itself - it needs no step of its own, which is also why a
+# change to it shows up as a change in the Lint result rather than a new check.
+# There is no `rust-toolchain.toml` (a crates.io-publishing convention this crate
+# does not need), so the version pins below are the only toolchain statement CI
+# makes, and a dev machine may well be on a different one. That is the cost:
+# `cargo fmt --check` in CI runs rustfmt 1.100, and rustfmt changes between
+# releases can disagree with a local 1.98.
+#
+# The 5-minute cap on every job is a measurement, not a guess: on one host, a
+# cold `cargo test --workspace --locked` (fresh target dir, so every dependency
+# really compiles) took 11s and a warm one 0.1s; the debtmap analysis took 1s.
+# A hosted runner is slower and pays checkout plus toolchain install, but not by
+# the order of magnitude that would put these near 300s. If a leg ever does trip
+# the cap, raise that leg and record why - do not raise all three.
+#
+# Deliberately NOT here:
+#   - DCO. The cncf/dco2 App already reports it; a second, differently
+#     implemented sign-off check is a second opinion nobody wants.
+#   - A PR-metadata gate (description present, diff size, who may touch
+#     workflows). Every one of those is either already enforced by GitHub or
+#     better handled by a reviewer:
+#       * an empty description blocks a conversation, not a build, and a checker
+#         cannot tell a description from the word "x" - a PR template is the
+#         honest instrument if it matters;
+#       * a `.github/workflows/**` change can only land through a merge, and a
+#         merge needs write access - and for a fork, GitHub already requires a
+#         maintainer to approve the run, with the docs telling that maintainer
+#         to look hardest at `.github/workflows/`;
+#       * the diff-size budget in CONTRIBUTING says "roughly", so a script can
+#         only nag, and it reads a brand-new module as a violation.
+#   - clippy on the MSRV toolchain. The floor answers "does it build and pass",
+#     not "is it clean under an old set of lints".
+#   - Any publish step. This file must stay safe to run on a fork's pull
+#     request; publishing belongs on main, in its own workflow.
+#
+# A job's `name` is the check context a ruleset requires. Renaming a job
+# silently un-requires it, so change names and the ruleset in the same PR.
+
+name: Equuid PR
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A push to a PR supersedes its previous run; an obsolete run has nothing left to
+# tell the reviewer.
+concurrency:
+  group: equuid-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+  # Pinned, not "latest": debtmap's scoring model changes between minor versions,
+  # and a metric that re-bases itself mid-quarter is not a metric. Bump this and
+  # the `.debtmap.toml` thresholds in the same PR.
+  DEBTMAP_VERSION: 0.24.1
+
+jobs:
+  pr:
+    name: PR
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The only toolchain statement CI makes, now that there is no
+      # rust-toolchain.toml. Bump it deliberately, with rust-version in mind.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # The steps below are CONTRIBUTING.md's local gate, in its order and with
+      # its flags. Sharing the order means a red run here reproduces locally on
+      # the first try: fmt before clippy before test.
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Lint
+        # --all-targets lints the test harness too: a test that would not compile
+        # is as much a red build as a broken source file, and clippy on tests
+        # catches a different class of mistake than clippy on the library.
+        # clippy.toml at the workspace root is read automatically.
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # deny.toml is a policy file with no enforcement of its own: without this
+      # step it is a document. The action ships the prebuilt binary, so the cost
+      # is the install plus the advisory-database fetch, not a compile.
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: Licenses, advisories, bans and sources
+        run: cargo deny check
+
+      - name: Tests
+        # --locked because Cargo.lock is committed: a dependency change should be
+        # a diff, not a side effect of a run.
+        run: cargo test --workspace --locked
+
+      # Linux only, in the sense that it only exists here: debtmap is a whole-tree
+      # metric, so it produces the same number on every OS at three times the cost
+      # - and it has nothing to say about portability. The musl artefact is chosen
+      # over the gnu one deliberately: it carries no glibc floor, so it cannot
+      # break when the runner image moves.
+      - name: Debtmap
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/debtmap.tar.gz" \
+            "https://github.com/iepathos/debtmap/releases/download/${DEBTMAP_VERSION}/debtmap-x86_64-unknown-linux-musl.tar.gz"
+          mkdir -p "${RUNNER_TEMP}/debtmap"
+          tar -xzf "${RUNNER_TEMP}/debtmap.tar.gz" -C "${RUNNER_TEMP}/debtmap"
+
+          # config check first: `validate` without a readable config falls back to
+          # built-in thresholds and passes, so a missing or mistyped .debtmap.toml
+          # would read as a green run that checked nothing.
+          "${RUNNER_TEMP}/debtmap/debtmap" config check
+          "${RUNNER_TEMP}/debtmap/debtmap" validate . --config .debtmap.toml
+
+  portability:
+    name: Portability (${{ matrix.os }})
+    strategy:
+      # One OS falling over should not hide the other's result.
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.100.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # Known gap, stated rather than hidden: tests/cli.rs is `#![cfg(unix)]`, so
+      # on Windows the process-boundary suite compiles to nothing and only the
+      # unit tests run. Windows argv[0] dispatch is still covered there by the
+      # unit test that feeds "equuid.exe" to the parser; the exec-level version
+      # would need the binary copied to `uuidgen.exe` first, which is a
+      # distro-checklist item, not a test. Do not read a green Windows leg as
+      # full coverage.
+      - name: Tests
+        run: cargo test --workspace --locked
+
+  msrv:
+    name: MSRV (1.89.0)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Overrides the pin in the `pr` job, so this leg tests the floor and
+      # nothing else.
+      - name: Set up Rust (floor)
+        uses: dtolnay/rust-toolchain@1.89.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # Test, not merely check. CONTRIBUTING calls the floor a tested claim, and
+      # `cargo check` would only prove it compiles. If this leg goes red the cause
+      # is either a dependency that raised its own floor or a floor that was
+      # never real - both are findings, not breakage.
+      - name: Tests at the floor
+        run: cargo test --workspace --locked
