@@ -9,7 +9,7 @@ repository = "https://github.com/infiniteprimates/equuid"
 readme = "README.md"
 keywords = ["uuid", "guid"]
 categories = ["command-line-interface"]
-exclude = [".github/*", "clippy.toml", "deny.toml", ".debtmap.toml"]
+exclude = [".github/**", "clippy.toml", "deny.toml", ".debtmap.toml"]
 
 [package.metadata.docs.rs]
 all-features = true
