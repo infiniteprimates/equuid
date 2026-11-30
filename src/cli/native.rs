@@ -6,18 +6,17 @@ use super::{CliError, CliInvocation, CliPersonality, DEFAULT_OUTPUTS, UuidReques
 
 pub(super) fn build_invocation(args_iter: impl Iterator<Item = OsString>) -> CliInvocation {
     let parse_result = Args::try_parse_from(args_iter);
-    if let Ok(_args) = parse_result {
-        CliInvocation {
+    match parse_result {
+        Ok(_args) => CliInvocation {
             personality: Some(CliPersonality::Native),
             result: Ok(UuidRequest::V1 {}),
             output_targets: DEFAULT_OUTPUTS,
-        }
-    } else {
-        CliInvocation {
+        },
+        Err(err) => CliInvocation {
             personality: Some(CliPersonality::Native),
-            result: Err(CliError::ClapError(parse_result.unwrap_err())),
+            result: Err(CliError::ClapError(err)),
             output_targets: DEFAULT_OUTPUTS,
-        }
+        },
     }
 }
 

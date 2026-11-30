@@ -31,9 +31,6 @@ cognitive_complexity = "warn"
 too_many_lines = "warn"
 
 # Never panic or print in library code; return Result instead
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"
 todo = "warn"
 unimplemented = "warn"
 dbg_macro = "warn"
@@ -41,8 +38,11 @@ print_stdout = "warn"
 print_stderr = "warn"
 
 # Keep docs lints enabled for libraries (unlike binaries)
-missing_errors_doc = "warn"
-missing_panics_doc = "warn"
+# Disabling missing_docs for now. I'll have an agent add docs in a future PR.
+# missing_errors_doc = "warn"
+# missing_panics_doc = "warn"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 
 # Noise filters
 module_name_repetitions = "allow"

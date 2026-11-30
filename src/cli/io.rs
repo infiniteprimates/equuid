@@ -1,10 +1,11 @@
 use std::io::Write;
 
-use super::{StreamKind, Streams};
-use crate::{cli::CliPersonality, model::UuidResponse};
-
 use anyhow::{Error, Result};
 use clap::builder::StyledStr;
+
+use super::Streams;
+use crate::cli::CliPersonality;
+use equuid::model::UuidResponse;
 
 pub fn render(
     result: Result<UuidResponse>,
@@ -14,12 +15,17 @@ pub fn render(
     // TODO: This is just a stub. The body of this will be completely replaced
     // as the CLI is implemented.
     match result {
-        Ok(response) => emit(&render_response(&response), StreamKind::Out, streams),
+        Ok(response) => emit(&render_response(&response), streams.out),
         Err(error) => {
-            emit(&render_error(&error), StreamKind::Err, streams)?;
+            emit(&render_error(&error), streams.err)?;
             Ok(())
         }
     }
+}
+
+pub fn emit(output: &StyledStr, stream: &mut dyn Write) -> Result<()> {
+    writeln!(stream, "{}", output.ansi())?;
+    stream.flush().map_err(Error::from)
 }
 
 fn render_response(response: &UuidResponse) -> StyledStr {
@@ -31,16 +37,6 @@ fn render_response(response: &UuidResponse) -> StyledStr {
 
 fn render_error(error: &Error) -> StyledStr {
     StyledStr::from(format!("{error}"))
-}
-
-fn emit(output: &StyledStr, stream_kind: StreamKind, streams: &mut Streams) -> Result<()> {
-    let stream: &mut dyn Write = match stream_kind {
-        StreamKind::Out => streams.out,
-        StreamKind::Err => streams.err,
-    };
-
-    writeln!(stream, "{}", output.ansi())?;
-    stream.flush().map_err(Error::from)
 }
 
 #[cfg(test)]
