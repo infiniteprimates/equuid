@@ -68,12 +68,10 @@ fn run(invocation: CliInvocation, mut streams: Streams) -> ExitCode {
         .is_err_and(|e| e.downcast_ref::<CliError>().is_some());
 
     if let Err(error) = render(handle_response, &personality, &mut streams) {
-        emit(
+        let _ = emit(
             &StyledStr::from(format!("Failed to render output: {error}")),
             &mut anstream::stderr(),
-        )
-        .unwrap();
-        writeln!(anstream::stderr(), "Failed to render output: {error}").unwrap();
+        );
     }
 
     if is_error {
