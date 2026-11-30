@@ -4,7 +4,6 @@ mod uuidgen;
 
 use std::{
     ffi::OsString,
-    fmt,
     io::Write,
     iter,
     path::{Path, PathBuf},
@@ -126,18 +125,10 @@ pub struct OutputTargets {
     pub err: Option<PathBuf>,
 }
 
+#[allow(missing_debug_implementations)]
 pub struct Streams<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
-}
-
-impl fmt::Debug for Streams<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Streams")
-            .field("out", &"&mut dyn Write")
-            .field("err", &"&mut dyn Write")
-            .finish()
-    }
 }
 
 #[derive(Debug, Eq, PartialEq)]
