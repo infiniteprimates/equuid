@@ -1,11 +1,16 @@
-use std::io::BufWriter;
-use std::{env, fs::File, io::Write, path::PathBuf, process::ExitCode};
+pub mod cli;
+
+use std::{env, fs::File, io::BufWriter, io::Write, path::PathBuf, process::ExitCode};
 
 use anstream::AutoStream;
-use equuid::cli::{self, CliError, CliInvocation, CliPersonality, Streams, io::render};
-use equuid::model::{UuidRequest, UuidResponse};
-
 use anyhow::Result;
+use clap::builder::StyledStr;
+
+use cli::{
+    CliError, CliInvocation, CliPersonality, Streams,
+    io::{emit, render},
+};
+use equuid::model::{UuidRequest, UuidResponse};
 
 const EXIT_USAGE: u8 = 2;
 
@@ -15,7 +20,10 @@ fn main() -> ExitCode {
 
     let mut out = match get_file_stream(invocation.output_targets.out.clone()) {
         Err(error) => {
-            eprintln!("Failed to open output stream: {error}");
+            let _ = emit(
+                &StyledStr::from(format!("Failed to open output stream: {error}")),
+                &mut anstream::stderr(),
+            );
             return ExitCode::FAILURE;
         }
         Ok(out_opt) => out_opt,
@@ -23,7 +31,10 @@ fn main() -> ExitCode {
 
     let mut err = match get_file_stream(invocation.output_targets.err.clone()) {
         Err(error) => {
-            eprintln!("Failed to open error stream: {error}");
+            let _ = emit(
+                &StyledStr::from(format!("Failed to open error stream: {error}")),
+                &mut anstream::stderr(),
+            );
             return ExitCode::FAILURE;
         }
         Ok(err_opt) => err_opt,
@@ -57,13 +68,14 @@ fn run(invocation: CliInvocation, mut streams: Streams) -> ExitCode {
         .is_err_and(|e| e.downcast_ref::<CliError>().is_some());
 
     if let Err(error) = render(handle_response, &personality, &mut streams) {
-        writeln!(anstream::stderr(), "Failed to render output: {error}").unwrap();
+        let _ = emit(
+            &StyledStr::from(format!("Failed to render output: {error}")),
+            &mut anstream::stderr(),
+        );
     }
 
     if is_error {
-        if let Some(CliPersonality::Native) = personality
-            && is_cli_error
-        {
+        if personality == Some(CliPersonality::Native) && is_cli_error {
             return ExitCode::from(EXIT_USAGE);
         }
 
@@ -309,9 +321,8 @@ mod tests {
     fn a_missing_directory_is_reported_as_an_open_failure() {
         let path = PathBuf::from("/equuid-nonexistent-dir-xyz/out.txt");
 
-        let error = match get_file_stream(Some(path)) {
-            Ok(_) => panic!("a path in a missing directory should not open"),
-            Err(error) => error,
+        let Err(error) = get_file_stream(Some(path)) else {
+            panic!("a path in a missing directory should not open");
         };
         let io_error = error
             .downcast_ref::<std::io::Error>()

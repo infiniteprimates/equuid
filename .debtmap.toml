@@ -1,0 +1,49 @@
+# Debtmap Configuration
+
+[scoring]
+coverage = 0.50
+complexity = 0.35
+dependency = 0.15
+
+[thresholds]
+complexity = 8
+duplication = 50
+minimum_cognitive_complexity = 10
+max_file_length = 300
+max_function_length = 40
+
+[thresholds.validation]
+max_average_complexity = 10.0
+max_debt_density = 50.0
+max_codebase_risk_score = 7.0
+min_coverage_percentage = 0.0
+max_total_debt_score = 10000
+
+[god_object_detection]
+enabled = true
+
+[god_object_detection.rust]
+max_methods = 12
+max_fields = 8
+
+[languages]
+enabled = ["rust"]
+
+[languages.rust]
+detect_dead_code = false
+detect_complexity = true
+detect_duplication = true
+
+[ignore]
+patterns = [
+    "target/**",
+    "venv/**",
+    "node_modules/**",
+    "out/**",
+    "cache/**",
+    "artifacts/**",
+    "*.min.js"
+]
+
+[output]
+default_format = "json"

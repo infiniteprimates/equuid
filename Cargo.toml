@@ -6,6 +6,50 @@ edition = "2024"
 rust-version = "1.89"
 description = "Equuid -- the thoroughbred of uuid tools"
 repository = "https://github.com/infiniteprimates/equuid"
+readme = "README.md"
+keywords = ["uuid", "guid"]
+categories = ["command-line-interface"]
+exclude = [".github/**", "clippy.toml", "deny.toml", ".debtmap.toml"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+# Disabling missing_docs for now. I'll have an agent add docs in a future PR.
+# missing_docs = "warn"                  # Crucial for public library APIs
+missing_debug_implementations = "warn" # Idiomatic for all public types
+unreachable_pub = "warn"               # Catches `pub` items inside private modules
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+# Complexity & readability
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+
+# Never panic or print in library code; return Result instead
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+
+# Keep docs lints enabled for libraries (unlike binaries)
+# Disabling missing_docs for now. I'll have an agent add docs in a future PR.
+# missing_errors_doc = "warn"
+# missing_panics_doc = "warn"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+# Noise filters
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
 
 [dependencies]
 anstream = "1.0.0"

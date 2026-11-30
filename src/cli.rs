@@ -1,5 +1,4 @@
 pub mod io;
-
 mod native;
 mod uuidgen;
 
@@ -10,8 +9,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::model::UuidRequest;
-
 use anstyle::{AnsiColor, Effects, Style};
 use clap::{
     Error as ClapError,
@@ -19,6 +16,8 @@ use clap::{
     error::{ErrorKind, Result},
 };
 use thiserror::Error as ThisError;
+
+use equuid::model::UuidRequest;
 
 pub const BOLD_STYLE: Style = Style::new().effects(Effects::BOLD);
 pub const GREENBOLD_STYLE: Style = Style::new()
@@ -86,7 +85,7 @@ fn get_program_name(program_path: &OsString) -> Option<String> {
     Path::new(&program_path)
         .file_stem()
         .and_then(|os| os.to_str())
-        .map(|s| s.to_string())
+        .map(ToString::to_string)
 }
 
 fn translate_clap_error(invocation: CliInvocation) -> CliInvocation {
@@ -113,22 +112,20 @@ fn generate_error_styled_string(msg: &str) -> StyledStr {
     error_styled
 }
 
+#[derive(Debug)]
 pub struct CliInvocation {
     pub personality: Option<CliPersonality>,
     pub result: Result<UuidRequest, CliError>,
     pub output_targets: OutputTargets,
 }
 
+#[derive(Debug)]
 pub struct OutputTargets {
     pub out: Option<PathBuf>,
     pub err: Option<PathBuf>,
 }
 
-pub enum StreamKind {
-    Out,
-    Err,
-}
-
+#[allow(missing_debug_implementations)]
 pub struct Streams<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
@@ -173,9 +170,8 @@ pub enum CliError {
 impl CliError {
     pub fn to_styled_string(&self) -> StyledStr {
         match self {
-            CliError::ProgramName { msg, kind: _ } => msg.clone(),
-            CliError::ClapError(e) => e.render(),
-            CliError::ValidationError(msg) => msg.clone(),
+            Self::ValidationError(msg) | Self::ProgramName { msg, kind: _ } => msg.clone(),
+            Self::ClapError(e) => e.render(),
         }
     }
 }
@@ -251,7 +247,7 @@ mod tests {
         let error = invocation.result.unwrap_err();
         match error {
             CliError::ClapError(clap_error) => {
-                assert_eq!(clap_error.kind(), ErrorKind::UnknownArgument)
+                assert_eq!(clap_error.kind(), ErrorKind::UnknownArgument);
             }
             other => panic!("expected ClapError, got {other:?}"),
         }
@@ -282,7 +278,7 @@ mod tests {
         }
         if let Some(personality) = invocation.personality {
             panic!("unexpected personality: {personality:?}")
-        };
+        }
     }
 
     #[test]
@@ -300,7 +296,7 @@ mod tests {
         }
         if let Some(personality) = invocation.personality {
             panic!("unexpected personality: {personality:?}")
-        };
+        }
     }
 
     /// Dispatch is by the name the binary was invoked under, so each name must

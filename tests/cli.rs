@@ -5,7 +5,7 @@
 //! because `CommandExt::arg0` overrides `argv[0]` without renaming the
 //! executable; the Windows equivalent would be copying the binary to
 //! `uuidgen.exe`, which belongs in the distro checklist, not the test suite.
-
+#![allow(clippy::expect_used)]
 #![cfg(unix)]
 
 use std::os::unix::process::CommandExt;
